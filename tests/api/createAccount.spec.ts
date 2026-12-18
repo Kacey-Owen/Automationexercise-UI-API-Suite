@@ -26,25 +26,28 @@ test.describe('Positive tests for /api/createAccount', () => {
     });
 
     test('Create account and verify using verifyLogin', async ({ request, deleteAccount, verifyLogin }) => {
-        //create newUser
+        //create user
         const user = getApiUserDetails();
-        const newUser = { ...user, email: `test.${Date.now()}@example.com` };
 
         try{
             //POST to /api/createAccount
             const response = await request.post('/api/createAccount', {
-                form: newUser
+                form: user
             });
             expect(response.status()).toBe(200);
             const body = await response.json();
 
+            //check for success code and message
+            expect(body.responseCode).toBe(201);
+            expect(body.message).toBe('User created!');
+
             //verify login
-            const result = await verifyLogin(newUser);
+            const result = await verifyLogin(user);
             expect(result.responseCode).toBe(200);
             expect(result.message).toBe('User exists!');
         } finally {
             //cleanup
-            await deleteAccount(newUser);
+            await deleteAccount(user);
         }
     });
 });
@@ -83,18 +86,25 @@ test.describe('Negative tests for /api/createAccount', () => {
         expect(body.message).toBe('Bad request, name parameter is missing in POST request.');
     });
 
-    test('try to post with incomplete parameters', async ({ request }) => {
+    test('try to post with incomplete parameters', async ({ request, getAccount }) => {
         //post with destructured object
         const user = getApiUserDetails();
         const {email, ...missingEmail} = user;
+
         const response = await request.post('/api/createAccount', {
             form: missingEmail
         });
         const body = await response.json();
 
+        //check for responseCode to be 400 and bad request message
         expect(response.status()).toBe(200); //still 200 status despite bad request
         expect(body.responseCode).toBe(400);
         expect(body.message).toBe('Bad request, email parameter is missing in POST request.');
+
+        //verify account was not created
+        const result = await getAccount(user);
+        expect(result.responseCode).toBe(404);
+        expect(result.user).toBe(undefined);
     });
 
     test('try to post with incorrect parameter', async ({ request, deleteAccount }) => {
